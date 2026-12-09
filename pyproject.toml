@@ -1,6 +1,6 @@
 [tool.ruff]
 target-version = "py312"
-line-length = 100
+line-length = 140
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
@@ -9,5 +9,3 @@ ignore = ["B008"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-[tool.ruff]
-line-length = 140
