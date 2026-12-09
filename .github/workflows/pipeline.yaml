@@ -14,13 +14,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          # cache: pip  <-- УБРАНО
+          cache: pip
       - run: pip install -r requirements.txt
       - run: ruff check .
 
   test:
     runs-on: ubuntu-latest
-    needs: lint # <-- ДОБАВЛЕНО (ждет lint)
     services:
       postgres:
         image: postgres:16
@@ -42,14 +41,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          # cache: pip  <-- УБРАНО
+          cache: pip
       - run: pip install -r requirements.txt
       - run: python -m scripts.create_schema
       - run: pytest tests/ -q
 
   build:
     runs-on: ubuntu-latest
-    needs: test # <-- ДОБАВЛЕНО (ждет test)
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -58,8 +56,8 @@ jobs:
           context: .
           push: false
           tags: leave-management:ci
-          # cache-from: type=gha <-- УБРАНО
-          # cache-to: type=gha,mode=max <-- УБРАНО
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
