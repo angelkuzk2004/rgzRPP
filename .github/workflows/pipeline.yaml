@@ -44,7 +44,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m scripts.create_schema
-      - run: pytest -q
+      - run: pytest tests/ -q
 
   build:
     runs-on: ubuntu-latest

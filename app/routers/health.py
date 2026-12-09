@@ -6,6 +6,7 @@ from app.database import engine
 
 router = APIRouter(tags=["health"])
 
+
 @router.get("/health")
 def health():
     try:

@@ -28,9 +28,13 @@ class State:
     def get_action(self, action_code: str, role: str, entity: LeaveRequest, body: dict) -> Action:
         action = self.actions.get(action_code)
         if action is None:
-            raise InvalidTransitionError(f"Action '{action_code}' is not allowed in state '{self.code}'")
+            raise InvalidTransitionError(
+                f"Action '{action_code}' is not allowed in state '{self.code}'"
+            )
         if role not in action.allowed_roles:
-            raise ForbiddenActionError(f"Role '{role}' cannot perform action '{action_code}' in state '{self.code}'")
+            raise ForbiddenActionError(
+                f"Role '{role}' cannot perform action '{action_code}' in state '{self.code}'"
+            )
         if action.condition is not None and not action.condition(entity, body):
             raise ConditionFailedError(f"Condition for action '{action_code}' not met")
         return action
@@ -43,20 +47,25 @@ class State:
 def _submit_condition(entity: LeaveRequest, body: dict) -> bool:
     return entity.start_date > datetime.now(UTC)
 
+
 def _manager_condition(entity: LeaveRequest, body: dict) -> bool:
     # Пример условия: руководитель может одобрить только отпуск до 14 дней
     return entity.days_count <= 14
 
+
 def _set_hr_approved(entity: LeaveRequest, body: dict) -> None:
     entity.hr_approved = True
 
+
 def _set_acc_approved(entity: LeaveRequest, body: dict) -> None:
     entity.accounting_approved = True
+
 
 def _rework(entity: LeaveRequest, body: dict) -> None:
     entity.hr_approved = False
     entity.accounting_approved = False
     entity.reject_reason = None
+
 
 # --- Классы состояний ---
 class DraftState(State):
@@ -64,53 +73,87 @@ class DraftState(State):
         super().__init__(
             code="draft",
             actions={
-                "submit": Action("submit", {"employee"}, target_status="pending_manager", condition=_submit_condition),
+                "submit": Action(
+                    "submit",
+                    {"employee"},
+                    target_status="pending_manager",
+                    condition=_submit_condition,
+                ),
                 "cancel": Action("cancel", {"employee"}, target_status="cancelled"),
             },
         )
+
 
 class PendingManagerState(State):
     def __init__(self):
         super().__init__(
             code="pending_manager",
             actions={
-                "approve_manager": Action("approve_manager", {"manager"}, target_status="pending_hr", condition=_manager_condition),
+                "approve_manager": Action(
+                    "approve_manager",
+                    {"manager"},
+                    target_status="pending_hr",
+                    condition=_manager_condition,
+                ),
                 "reject_manager": Action("reject_manager", {"manager"}, target_status="rejected"),
-                "return_for_revision": Action("return_for_revision", {"manager"}, target_status="draft", effect=_rework),
+                "return_for_revision": Action(
+                    "return_for_revision", {"manager"}, target_status="draft", effect=_rework
+                ),
                 "cancel": Action("cancel", {"employee"}, target_status="cancelled"),
             },
         )
+
 
 class PendingHRState(State):
     def __init__(self):
         super().__init__(
             code="pending_hr",
             actions={
-                "approve_hr": Action("approve_hr", {"hr"}, target_status="pending_accounting", effect=_set_hr_approved),
+                "approve_hr": Action(
+                    "approve_hr",
+                    {"hr"},
+                    target_status="pending_accounting",
+                    effect=_set_hr_approved,
+                ),
                 "reject_hr": Action("reject_hr", {"hr"}, target_status="rejected"),
                 "cancel": Action("cancel", {"employee"}, target_status="cancelled"),
             },
         )
+
 
 class PendingAccountingState(State):
     def __init__(self):
         super().__init__(
             code="pending_accounting",
             actions={
-                "approve_accounting": Action("approve_accounting", {"accounting"}, target_status="approved", effect=_set_acc_approved),
-                "reject_accounting": Action("reject_accounting", {"accounting"}, target_status="rejected"),
+                "approve_accounting": Action(
+                    "approve_accounting",
+                    {"accounting"},
+                    target_status="approved",
+                    effect=_set_acc_approved,
+                ),
+                "reject_accounting": Action(
+                    "reject_accounting", {"accounting"}, target_status="rejected"
+                ),
                 "cancel": Action("cancel", {"employee"}, target_status="cancelled"),
             },
         )
 
+
 class ApprovedState(State):
-    def __init__(self): super().__init__(code="approved", actions={})
+    def __init__(self):
+        super().__init__(code="approved", actions={})
+
 
 class RejectedState(State):
-    def __init__(self): super().__init__(code="rejected", actions={})
+    def __init__(self):
+        super().__init__(code="rejected", actions={})
+
 
 class CancelledState(State):
-    def __init__(self): super().__init__(code="cancelled", actions={})
+    def __init__(self):
+        super().__init__(code="cancelled", actions={})
+
 
 STATES: dict[str, State] = {
     "draft": DraftState(),
@@ -121,6 +164,7 @@ STATES: dict[str, State] = {
     "rejected": RejectedState(),
     "cancelled": CancelledState(),
 }
+
 
 def get_state(status: str) -> State:
     state = STATES.get(status)
