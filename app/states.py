@@ -28,13 +28,9 @@ class State:
     def get_action(self, action_code: str, role: str, entity: LeaveRequest, body: dict) -> Action:
         action = self.actions.get(action_code)
         if action is None:
-            raise InvalidTransitionError(
-                f"Action '{action_code}' is not allowed in state '{self.code}'"
-            )
+            raise InvalidTransitionError(f"Action '{action_code}' is not allowed in state '{self.code}'")
         if role not in action.allowed_roles:
-            raise ForbiddenActionError(
-                f"Role '{role}' cannot perform action '{action_code}' in state '{self.code}'"
-            )
+            raise ForbiddenActionError(f"Role '{role}' cannot perform action '{action_code}' in state '{self.code}'")
         if action.condition is not None and not action.condition(entity, body):
             raise ConditionFailedError(f"Condition for action '{action_code}' not met")
         return action
@@ -96,9 +92,7 @@ class PendingManagerState(State):
                     condition=_manager_condition,
                 ),
                 "reject_manager": Action("reject_manager", {"manager"}, target_status="rejected"),
-                "return_for_revision": Action(
-                    "return_for_revision", {"manager"}, target_status="draft", effect=_rework
-                ),
+                "return_for_revision": Action("return_for_revision", {"manager"}, target_status="draft", effect=_rework),
                 "cancel": Action("cancel", {"employee"}, target_status="cancelled"),
             },
         )
@@ -132,9 +126,7 @@ class PendingAccountingState(State):
                     target_status="approved",
                     effect=_set_acc_approved,
                 ),
-                "reject_accounting": Action(
-                    "reject_accounting", {"accounting"}, target_status="rejected"
-                ),
+                "reject_accounting": Action("reject_accounting", {"accounting"}, target_status="rejected"),
                 "cancel": Action("cancel", {"employee"}, target_status="cancelled"),
             },
         )

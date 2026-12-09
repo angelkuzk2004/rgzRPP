@@ -41,12 +41,8 @@ class LeaveRequest(Base):
     number: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=_utcnow
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow)
 
     employee_name: Mapped[str] = mapped_column(String(255), nullable=False)
     start_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -72,9 +68,7 @@ class LeaveRequestHistory(Base):
     __table_args__ = (Index("ix_leave_request_history_request_id", "leave_request_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    leave_request_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("leave_requests.id", ondelete="CASCADE"), nullable=False
-    )
+    leave_request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("leave_requests.id", ondelete="CASCADE"), nullable=False)
 
     action: Mapped[str] = mapped_column(String(64), nullable=False)
     from_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
@@ -82,8 +76,6 @@ class LeaveRequestHistory(Base):
     actor_role: Mapped[str] = mapped_column(String(32), nullable=False)
     actor: Mapped[str] = mapped_column(String(255), nullable=False)
     comment: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    occurred_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=_utcnow
-    )
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
 
     leave_request: Mapped[LeaveRequest] = relationship(back_populates="history")

@@ -7,12 +7,14 @@ from app.main import app
 
 TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
+
 @pytest.fixture(scope="session", autouse=True)
 def _schema():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     yield
     Base.metadata.drop_all(engine)
+
 
 @pytest.fixture()
 def client():
