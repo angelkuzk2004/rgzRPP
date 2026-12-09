@@ -14,12 +14,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
+          # cache: pip  <-- УБРАНО
       - run: pip install -r requirements.txt
       - run: ruff check .
 
   test:
     runs-on: ubuntu-latest
+    needs: lint # <-- ДОБАВЛЕНО (ждет lint)
     services:
       postgres:
         image: postgres:16
@@ -41,13 +42,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
+          # cache: pip  <-- УБРАНО
       - run: pip install -r requirements.txt
       - run: python -m scripts.create_schema
       - run: pytest tests/ -q
 
   build:
     runs-on: ubuntu-latest
+    needs: test # <-- ДОБАВЛЕНО (ждет test)
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -56,8 +58,8 @@ jobs:
           context: .
           push: false
           tags: leave-management:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # cache-from: type=gha <-- УБРАНО
+          # cache-to: type=gha,mode=max <-- УБРАНО
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -67,10 +69,8 @@ jobs:
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
-
       - name: Build and start containers
         run: docker compose up -d --build
-
       - name: Wait for healthcheck
         run: |
           echo "Ожидание готовности приложения..."
@@ -85,7 +85,6 @@ jobs:
           echo "Приложение не поднялось. Логи:"
           docker compose logs app
           exit 1
-
       - name: Smoke test - Create and Act
         run: |
           echo "Создание сущности (POST /leave-requests)..."
@@ -94,18 +93,15 @@ jobs:
             -H "X-Role: employee" \
             -H "X-Actor: smoke-test-user" \
             -d '{"employee_name":"Тест Тестович","start_date":"2026-12-31T10:00:00Z","end_date":"2027-01-10T10:00:00Z","days_count":10,"leave_type":"vacation","reason":"Smoke Test"}')
-          
           echo "Ответ при создании: $RESPONSE"
           ID=$(echo $RESPONSE | python -c "import sys, json; print(json.load(sys.stdin)['id'])")
           echo "Создан ID: $ID"
-          
           echo "Выполнение действия 'submit' (POST /actions/submit)..."
           ACTION_RESP=$(curl -s -X POST "http://localhost:8000/api/v1/leave-requests/$ID/actions/submit" \
             -H "Content-Type: application/json" \
             -H "X-Role: employee" \
             -H "X-Actor: smoke-test-user" \
             -d '{}')
-            
           echo "Ответ на действие: $ACTION_RESP"
           if echo "$ACTION_RESP" | grep -q '"status":"pending_manager"'; then
             echo "Smoke-тест пройден успешно!"
@@ -113,7 +109,6 @@ jobs:
             echo "Ошибка: статус не изменился."
             exit 1
           fi
-
       - name: Stop containers
         if: always()
         run: docker compose down -v
