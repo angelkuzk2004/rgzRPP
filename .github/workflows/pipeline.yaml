@@ -1,0 +1,119 @@
+name: Pipeline
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: ruff check .
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: leave_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/leave_db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m scripts.create_schema
+      - run: pytest -q
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: leave-management:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint, test, build]
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and start containers
+        run: docker compose up -d --build
+
+      - name: Wait for healthcheck
+        run: |
+          echo "Ожидание готовности приложения..."
+          for i in $(seq 1 30); do
+            if curl -s -f http://localhost:8000/health | grep -q '"status":"ok"'; then
+              echo "Приложение готово!"
+              exit 0
+            fi
+            echo "Попытка $i: приложение еще не готово, ждем 2 секунды..."
+            sleep 2
+          done
+          echo "Приложение не поднялось. Логи:"
+          docker compose logs app
+          exit 1
+
+      - name: Smoke test - Create and Act
+        run: |
+          echo "Создание сущности (POST /leave-requests)..."
+          RESPONSE=$(curl -s -X POST http://localhost:8000/api/v1/leave-requests \
+            -H "Content-Type: application/json" \
+            -H "X-Role: employee" \
+            -H "X-Actor: smoke-test-user" \
+            -d '{"employee_name":"Тест Тестович","start_date":"2026-12-31T10:00:00Z","end_date":"2027-01-10T10:00:00Z","days_count":10,"leave_type":"vacation","reason":"Smoke Test"}')
+          
+          echo "Ответ при создании: $RESPONSE"
+          ID=$(echo $RESPONSE | python -c "import sys, json; print(json.load(sys.stdin)['id'])")
+          echo "Создан ID: $ID"
+          
+          echo "Выполнение действия 'submit' (POST /actions/submit)..."
+          ACTION_RESP=$(curl -s -X POST "http://localhost:8000/api/v1/leave-requests/$ID/actions/submit" \
+            -H "Content-Type: application/json" \
+            -H "X-Role: employee" \
+            -H "X-Actor: smoke-test-user" \
+            -d '{}')
+            
+          echo "Ответ на действие: $ACTION_RESP"
+          if echo "$ACTION_RESP" | grep -q '"status":"pending_manager"'; then
+            echo "Smoke-тест пройден успешно!"
+          else
+            echo "Ошибка: статус не изменился."
+            exit 1
+          fi
+
+      - name: Stop containers
+        if: always()
+        run: docker compose down -v
