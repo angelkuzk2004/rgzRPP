@@ -21,7 +21,7 @@ def _payload(days_count=10, start_offset=5):
 
 def test_health(client):
     r = client.get("/health")
-    assert r.status_code == 500
+    assert r.status_code == 200
     assert r.json() == {"status": "ok", "db": "ok"}
 
 
